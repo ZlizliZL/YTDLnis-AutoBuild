@@ -15,7 +15,7 @@ jobs:
       - name: Check for New Commits Across All Branches
         id: check_upstream
         run: |
-          REPO="deniscerri/ytdl"
+          REPO="deniscerri/ytdlnis"
           LAST_RELEASE_BODY=$(curl -s "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r .body)
           
           BRANCHES=$(curl -s "https://api.github.com/repos/$REPO/branches" | jq -r '.[].name')
@@ -55,7 +55,7 @@ jobs:
         if: steps.check_upstream.outputs.built == 'false'
         uses: actions/checkout@v4
         with:
-          repository: 'deniscerri/ytdl'
+          repository: 'deniscerri/ytdlnis'
           ref: ${{ steps.check_upstream.outputs.branch }}
           fetch-depth: 0
 
@@ -98,5 +98,4 @@ jobs:
           prerelease: false
           files: |
             app/build/outputs/apk/github/release/*.apk
-            app/build
-            /outputs/apk/foss/release/*.apk
+            app/build/outputs/apk/foss/release/*.apk
