@@ -71,7 +71,7 @@ jobs:
         if: steps.check_upstream.outputs.built == 'false'
         run: |
           touch local.properties
-          keytool -genkeypair -v -keystore app/my-obtaining-key.jks -alias my-alias -keyalg RSA -keysize 2048 -validity 2147483647 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
+          keytool -genkeypair -v -keystore app/my-obtaining-key.jks -alias my-alias -keyalg RSA -keysize 2048 -validity 2912266 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
           
           echo "signingConfig.storeFile=my-obtaining-key.jks" > keystore.properties
           echo "signingConfig.storePassword=mysecret123" >> keystore.properties
