@@ -1,0 +1,102 @@
+name: Ultimate Auto Multi-Flavor Signed Build for YTDLnis
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check-and-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+  
+    steps:
+      - name: Check for New Commits Across All Branches
+        id: check_upstream
+        run: |
+          REPO="deniscerri/ytdl"
+          LAST_RELEASE_BODY=$(curl -s "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r .body)
+          
+          BRANCHES=$(curl -s "https://api.github.com/repos/$REPO/branches" | jq -r '.[].name')
+          
+          CHOSEN_BRANCH=""
+          CHOSEN_SHA=""
+          LATEST_TIME=0
+          
+          for b in $BRANCHES; do
+            BRANCH_DATA=$(curl -s "https://api.github.com/repos/$REPO/branches/$b")
+            SHA=$(echo "$BRANCH_DATA" | jq -r '.commit.sha // empty')
+            DATE_STR=$(echo "$BRANCH_DATA" | jq -r '.commit.commit.committer.date // empty')
+            
+            if [ -n "$SHA" ] && [ -n "$DATE_STR" ]; then
+              EPOCH=$(date -d "$DATE_STR" +%s 2>/dev/null || echo 0)
+              if [[ "$LAST_RELEASE_BODY" != *"$SHA"* ]]; then
+                if [ "$EPOCH" -gt "$LATEST_TIME" ]; then
+                  LATEST_TIME=$EPOCH
+                  CHOSEN_BRANCH=$b
+                  CHOSEN_SHA=$SHA
+                fi
+              fi
+            fi
+          done
+          
+          if [ -n "$CHOSEN_BRANCH" ]; then
+            echo "built=false" >> $GITHUB_OUTPUT
+            echo "branch=$CHOSEN_BRANCH" >> $GITHUB_OUTPUT
+            echo "sha=$CHOSEN_SHA" >> $GITHUB_OUTPUT
+            echo "Targeting branch: $CHOSEN_BRANCH with SHA: $CHOSEN_SHA"
+          else
+            echo "built=true" >> $GITHUB_OUTPUT
+            echo "No new commits found across any branch."
+          fi
+
+      - name: Checkout Code
+        if: steps.check_upstream.outputs.built == 'false'
+        uses: actions/checkout@v4
+        with:
+          repository: 'deniscerri/ytdl'
+          ref: ${{ steps.check_upstream.outputs.branch }}
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        if: steps.check_upstream.outputs.built == 'false'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'corretto'
+          cache: 'gradle'
+
+      - name: Generate Fixed Keystore for Consistent Signing
+        if: steps.check_upstream.outputs.built == 'false'
+        run: |
+          touch local.properties
+          keytool -genkeypair -v -keystore app/my-obtaining-key.jks -alias my-alias -keyalg RSA -keysize 2048 -validity 2147483647 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
+          
+          echo "signingConfig.storeFile=my-obtaining-key.jks" > keystore.properties
+          echo "signingConfig.storePassword=mysecret123" >> keystore.properties
+          echo "signingConfig.keyAlias=my-alias" >> keystore.properties
+          echo "signingConfig.keyPassword=mysecret123" >> keystore.properties
+
+      - name: Build All Flavors (GitHub + FOSS)
+        if: steps.check_upstream.outputs.built == 'false'
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleGithubRelease assembleFossRelease --warning-mode all
+
+      - name: Create GitHub Stable Release for Obtainium
+        if: steps.check_upstream.outputs.built == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "YTDLnis Multi-Build v1.0.${{ github.run_number }}"
+          body: |
+            Automated stable multi-flavor build from upstream source code.
+            Branch: ${{ steps.check_upstream.outputs.branch }}
+            Upstream_Commit_SHA: ${{ steps.check_upstream.outputs.sha }}
+          draft: false
+          prerelease: false
+          files: |
+            app/build/outputs/apk/github/release/*.apk
+            app/build
+            /outputs/apk/foss/release/*.apk
