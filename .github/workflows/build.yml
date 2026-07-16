@@ -16,7 +16,10 @@ jobs:
         id: check_upstream
         run: |
           REPO="deniscerri/ytdlnis"
-          LAST_RELEASE_BODY=$(curl -s "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r .body)
+          LAST_RELEASE_BODY=$(curl -s "https://api.github.com/repos/${{ github.repository }}/releases/latest" | jq -r .body 2>/dev/null || echo "null")
+          if [ "$LAST_RELEASE_BODY" = "null" ] || [ -z "$LAST_RELEASE_BODY" ]; then
+            LAST_RELEASE_BODY="empty"
+          fi
           
           BRANCHES=$(curl -s "https://api.github.com/repos/$REPO/branches" | jq -r '.[].name')
           
@@ -71,9 +74,15 @@ jobs:
         if: steps.check_upstream.outputs.built == 'false'
         run: |
           touch local.properties
-          keytool -genkeypair -v -keystore app/my-obtaining-key.jks -alias my-alias -keyalg RSA -keysize 2048 -validity 2912266 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
           
-          echo "signingConfig.storeFile=my-obtaining-key.jks" > keystore.properties
+          keytool -genkeypair -v -keystore app/release_keystore.jks -alias my-alias -keyalg RSA -keysize 4096 -validity 2912266 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
+          
+          echo "storeFile=release_keystore.jks" > keystore.properties
+          echo "storePassword=mysecret123" >> keystore.properties
+          echo "keyAlias=my-alias" >> keystore.properties
+          echo "keyPassword=mysecret123" >> keystore.properties
+          
+          echo "signingConfig.storeFile=release_keystore.jks" >> keystore.properties
           echo "signingConfig.storePassword=mysecret123" >> keystore.properties
           echo "signingConfig.keyAlias=my-alias" >> keystore.properties
           echo "signingConfig.keyPassword=mysecret123" >> keystore.properties
