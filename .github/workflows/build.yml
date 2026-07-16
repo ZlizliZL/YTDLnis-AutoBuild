@@ -75,7 +75,7 @@ jobs:
         run: |
           touch local.properties
           
-          keytool -genkeypair -v -keystore app/release_keystore.jks -alias my-alias -keyalg RSA -keysize 4096 -validity 2912266 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
+          keytool -genkeypair -v -keystore app/release_keystore.jks -alias my-alias -keyalg RSA -keysize 4096 -validity 20000 -storepass mysecret123 -keypass mysecret123 -dname "CN=YTDLnisAuto, O=Auto, C=US"
           
           echo "storeFile=release_keystore.jks" > keystore.properties
           echo "storePassword=mysecret123" >> keystore.properties
